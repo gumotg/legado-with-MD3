@@ -1,6 +1,8 @@
 package io.legado.app.help.storage
 
 import android.net.Uri
+import android.os.Environment
+import android.provider.DocumentsContract
 import io.legado.app.constant.AppLog
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
@@ -105,9 +107,11 @@ object PrivateBookVault {
         // Markdown 正文用相对路径引用同目录图片，搬走正文就断链
         if (book.isMarkdown) return false
         // 漫画书是目录（一堆图片），单个 rename 搬不走；硬搬会让一半图片读不到。
-        // bookUrl 对目录型书籍本身就是个目录路径，直接看文件系统最准。
-        val path = book.bookUrl.removePrefix("file://")
-        if (!book.bookUrl.startsWith("content://") && File(path).isDirectory) return false
+        // 目录判定必须走真实文件路径：bookUrl 是 content:// 时直接 File(路径) 永远不是目录。
+        val realFile = book.bookUrl.parseToUri().let { uri ->
+            if (uri.isContentScheme()) contentUriToFilePath(uri) else uri.path?.let(::File)
+        }
+        if (realFile != null && realFile.isDirectory) return false
         return true
     }
 
@@ -175,9 +179,14 @@ object PrivateBookVault {
         val original = book.bookUrl.parseToUri()
         return try {
             if (vaultFileReadable(source)) {
-                // content:// 拿不到 File（SAF 的文档不在文件系统路径上），改走 URI 版搬移：
-                // 直接写回原 URI，由文档提供方决定是否覆盖同名文档。
-                val targetFile = resolveMoveOutTarget(original)
+                // 优先还原成真实路径写回：与原目录同一卷时 rename 是原子操作，也不依赖
+                // SAF 的写权限。还原不出来（第三方 provider / 非 primary 卷）才退回逐字节覆盖。
+                val realPath = if (original.isContentScheme()) contentUriToFilePath(original) else null
+                val targetFile = when {
+                    realPath != null -> resolveFreeTarget(realPath)
+                    original.isContentScheme() -> null
+                    else -> original.path?.let(::File)
+                }
                 if (targetFile != null) {
                     moveFile(source, targetFile)
                 } else {
@@ -197,15 +206,12 @@ object PrivateBookVault {
      * 搬回的目标路径。
      *
      * 文件系统路径直接算：目标不存在就用原路径，被占了（用户后来又在书库放了同名文件）就追加
-     * ` (2)`——绝不覆盖，那份是用户的书且没有备份。`content://` 看不到目录、无法枚举，
-     * 原样写回，同不同名由文档提供方自己判断。
+     * ` (2)`——绝不覆盖，那份是用户的书且没有备份。
      *
      * 换到新路径时 `bookUrl` 与实际文件对不上，属于可接受的降级：文件回到书库（看得见、
      * 文件管理器找得到），下次打开会走 `getLocalUri` 的按文件名重定位自动接回去。
      */
-    private fun resolveMoveOutTarget(original: Uri): File? {
-        if (original.isContentScheme()) return null
-        val file = original.path?.let(::File) ?: return null
+    private fun resolveFreeTarget(file: File): File {
         if (!file.exists()) return file
         val parent = file.parentFile ?: return file
         val base = file.nameWithoutExtension
@@ -255,11 +261,64 @@ object PrivateBookVault {
             }
             return
         }
+        // content:// —— SAF 选择器给的书都在这条路上，是绝大多数用户的实际情形。
+        //
+        // 关键：Android 11+ 上第三方应用基本**删不掉** SAF 文档（DocumentsContract.deleteDocument
+        // 对用户授予的普通文档会抛 SecurityException 或静默返回 false）。原实现 copy 完就
+        // runCatching 掉删除失败，结果是"保险箱里有一份、原目录也还有一份"，用户看到的正是
+        // 文件没藏起来。所以这里必须先把 docs URI 还原成真实路径再走 rename/copy+delete，
+        // 实在解析不出来就明确失败，让调用方回滚、别写 vaultFileUrl。
+        val realPath = contentUriToFilePath(source)
         target.parentFile?.mkdirs()
+        if (realPath != null) {
+            if (!realPath.exists()) throw IOException("源文件不存在: ${realPath.absolutePath}")
+            if (realPath.renameTo(target)) return
+            realPath.copyTo(target, overwrite = true)
+            if (!realPath.delete()) {
+                target.delete()
+                throw IOException("源文件无法删除，已撤销: ${realPath.absolutePath}")
+            }
+            return
+        }
+        // 拿不到真实路径（非 primary 存储、或第三方 provider）：拷过去，再尽力删除。
+        // 删除失败必须抛，否则就是"两边各一份"的假成功。
         appCtx.contentResolver.openInputStream(source)?.use { input ->
             target.outputStream().use { output -> input.copyTo(output) }
         } ?: throw IOException("无法打开源文件: $source")
-        runCatching { appCtx.contentResolver.delete(source, null, null) }
+        val deleted = runCatching { DocumentsContract.deleteDocument(appCtx.contentResolver, source) }
+            .getOrDefault(false)
+        if (!deleted) {
+            target.delete()
+            throw IOException("无法删除源文档（系统限制），已撤销: $source")
+        }
+    }
+
+    /**
+     * 把 SAF 的 `content://` 文档 URI 还原成文件系统路径。
+     *
+     * 只处理 `com.android.externalstorage.documents` 这一个权威（外部存储，覆盖
+     * `/sdcard`、SD 卡、以及 Android/data 下的内容）。docId 形如 `primary:Books/a.txt`，
+     * 冒号前是卷标（`primary` 或 `XXXX-XXXX`），冒号后是相对路径。
+     *
+     * 还原不出来的返回 null，由调用方走"复制 + 尽力删除"的降级路径。
+     */
+    private fun contentUriToFilePath(uri: Uri): File? {
+        if (!uri.isContentScheme()) return null
+        if (uri.authority != "com.android.externalstorage.documents") return null
+        val docId = runCatching { DocumentsContract.getDocumentId(uri) }.getOrNull() ?: return null
+        val volume = docId.substringBefore(':', "")
+        val relative = docId.substringAfter(':', "")
+        if (volume.isEmpty() || relative.isEmpty()) return null
+        val root = when (volume) {
+            "primary" -> Environment.getExternalStorageDirectory()
+            "home" -> Environment.getExternalStorageDirectory()
+            else -> {
+                // SD 卡之类的第二卷：从 /storage 里找同名的挂载点
+                val dir = File("/storage/$volume")
+                if (dir.isDirectory) dir else return null
+            }
+        }
+        return File(root, relative)
     }
 
     /**
