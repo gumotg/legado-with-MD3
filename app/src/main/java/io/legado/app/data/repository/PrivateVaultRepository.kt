@@ -4,7 +4,6 @@ import io.legado.app.constant.AppLog
 import io.legado.app.data.AppDatabase
 import io.legado.app.data.entities.Book
 import io.legado.app.domain.gateway.PrivateVaultGateway
-import io.legado.app.domain.model.PrivateVaultStatus
 import io.legado.app.domain.model.VaultReconcileResult
 import io.legado.app.help.storage.PrivateBookVault
 import kotlinx.coroutines.Dispatchers
@@ -29,19 +28,6 @@ class PrivateVaultRepository(
 
     override fun flowVaultBookUrls(): Flow<Set<String>> =
         database.bookDao.flowVaultBookUrls().map { it.toSet() }
-
-    override suspend fun statusOf(bookUrl: String): PrivateVaultStatus = withContext(Dispatchers.IO) {
-        val book = database.bookDao.getBook(bookUrl)
-            ?: return@withContext PrivateVaultStatus(inVault = false, filePresent = null)
-        PrivateVaultStatus(
-            inVault = !book.vaultFileUrl.isNullOrBlank(),
-            filePresent = if (book.vaultFileUrl.isNullOrBlank()) {
-                null
-            } else {
-                PrivateBookVault.vaultFileExists(book)
-            },
-        )
-    }
 
     /**
      * 按"当前是否属于私密"校正这批书的文件位置：私密 → 入柜，非私密 → 出柜。

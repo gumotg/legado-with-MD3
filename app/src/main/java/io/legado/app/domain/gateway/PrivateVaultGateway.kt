@@ -1,6 +1,5 @@
 package io.legado.app.domain.gateway
 
-import io.legado.app.domain.model.PrivateVaultStatus
 import io.legado.app.domain.model.VaultReconcileResult
 import kotlinx.coroutines.flow.Flow
 
@@ -19,9 +18,6 @@ interface PrivateVaultGateway {
 
     /** 当前在保险箱里的书的 bookUrl 集合，供书架/详情页显示状态 */
     fun flowVaultBookUrls(): Flow<Set<String>>
-
-    /** 单本状态 */
-    suspend fun statusOf(bookUrl: String): PrivateVaultStatus
 
     /**
      * 按"当前是否属于私密"批量校正这批书的文件位置。
