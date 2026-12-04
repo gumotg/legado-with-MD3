@@ -7,7 +7,6 @@ import io.legado.app.data.entities.Book
 import io.legado.app.help.book.isLocal
 import io.legado.app.help.book.isMarkdown
 import io.legado.app.model.localBook.LocalBookMetricInvalidation
-import io.legado.app.utils.FileUtils
 import io.legado.app.utils.MD5Utils
 import io.legado.app.utils.externalFiles
 import io.legado.app.utils.getFile
@@ -139,7 +138,7 @@ object PrivateBookVault {
         val source = book.bookUrl.parseToUri()
         val target = vaultTarget(book)
         return try {
-            FileUtils.createFolderIfNotExist(primaryRoot)
+            primaryRoot.mkdirs()
             if (target.exists()) {
                 // 目标已存在有两种来路：上次搬移搬完了但写库失败（可认领），
                 // 或另一本书的文件正好落在这个位置（不能认领，会串书）。
@@ -222,7 +221,7 @@ object PrivateBookVault {
             val srcFile = source.path?.let(::File)
                 ?: throw IOException("无法解析源路径: $source")
             if (!srcFile.exists()) throw IOException("源文件不存在: ${srcFile.absolutePath}")
-            target.parentFile?.let { FileUtils.createFolderIfNotExist(it) }
+            target.parentFile?.mkdirs()
             if (srcFile.renameTo(target)) return
             // rename 失败（跨卷）→ copy 后删源
             srcFile.copyTo(target, overwrite = true)
@@ -233,7 +232,7 @@ object PrivateBookVault {
             }
             return
         }
-        target.parentFile?.let { FileUtils.createFolderIfNotExist(it) }
+        target.parentFile?.mkdirs()
         appCtx.contentResolver.openInputStream(source)?.use { input ->
             target.outputStream().use { output -> input.copyTo(output) }
         } ?: throw IOException("无法打开源文件: $source")
