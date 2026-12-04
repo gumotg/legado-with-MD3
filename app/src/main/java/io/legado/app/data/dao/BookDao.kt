@@ -1403,9 +1403,6 @@ interface BookDao {
     @Query("SELECT bookUrl FROM books WHERE vaultFileUrl IS NOT NULL AND vaultFileUrl <> ''")
     fun flowVaultBookUrls(): Flow<List<String>>
 
-    @Query("SELECT * FROM books WHERE type & ${BookType.local} > 0")
-    suspend fun allLocalBooks(): List<Book>
-
     @Query("SELECT bookUrl FROM books WHERE (`group` & :groupId) > 0")
     suspend fun bookUrlsInGroup(groupId: Long): List<String>
 

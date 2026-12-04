@@ -86,7 +86,8 @@ class BookGroupMutationRepository(
         // syncBooks 内部按"书标记 ∪ 分组掩码"判定方向，分组还没写成私密时它会把方向判成"出柜"，
         // 结果就是开关打开了、文件却还在外面。
         if (turningPrivateOn) {
-            privateVault?.syncBooks(database.bookDao.bookUrlsInGroup(bookGroup.groupId).toSet())
+            val groupBookUrls = database.bookDao.bookUrlsInGroup(bookGroup.groupId).toSet()
+            privateVault?.syncBooks(groupBookUrls)
         }
     }
 

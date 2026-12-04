@@ -106,7 +106,7 @@ class PrivateVaultRepository(
      */
     override suspend fun reconcile(): VaultReconcileResult = withContext(Dispatchers.IO) {
         var repaired = 0
-        database.bookDao.allLocalBooks().forEach { book ->
+        database.bookDao.getLocal().forEach { book ->
             if (!PrivateBookVault.isVaultable(book)) return@forEach
             if (book.vaultFileUrl.isNullOrBlank()) return@forEach
             if (PrivateBookVault.vaultFileExists(book)) return@forEach
