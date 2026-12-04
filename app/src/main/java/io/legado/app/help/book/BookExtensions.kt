@@ -26,6 +26,7 @@ import io.legado.app.domain.gateway.OtherSettingsGateway
 import io.legado.app.domain.gateway.ReadSettingsGateway
 import io.legado.app.exception.NoStackTraceException
 import io.legado.app.help.RuleBigDataHelp
+import io.legado.app.help.storage.PrivateBookVault
 import io.legado.app.model.localBook.LocalBook
 import io.legado.app.model.localBook.readableMangaDirectoryUri
 import io.legado.app.ui.book.info.HighlightedTag
@@ -204,6 +205,13 @@ private val localUriCache by lazy {
 fun Book.getLocalUri(directory: Boolean = false): Uri {
     if (!isLocal) {
         throw NoStackTraceException("不是本地书籍")
+    }
+    // 私密保险箱优先：文件被搬进 App 私有目录后，原路径已经空了，而 localUriCache 里
+    // 可能还留着入柜前的旧路径。所以必须先查保险箱，再走缓存——反过来的话，
+    // 入柜后第一次打开会拿着已失效的缓存路径报"文件不存在"，且缓存不会被清。
+    PrivateBookVault.vaultUriOrNull(this)?.let {
+        localUriCache[bookUrl] = it
+        return it
     }
     val cachedUri = localUriCache[bookUrl]
     if (!directory && cachedUri != null) return cachedUri
@@ -404,9 +412,16 @@ fun Book.upKind() {
         if (typeName != "未知类型" && !kinds.contains(typeName)) {
             kinds.add(0, typeName)
         }
-        // 添加大小
+        // 添加大小：文件可能已进私密保险箱，按实际读取路径取值，别用 bookUrl 原路径
         try {
-            val size = FileDoc.fromFile(bookUrl).size
+            val size = runCatching { getLocalUri() }.getOrNull()
+                ?.let { uri ->
+                    if (uri.isContentScheme()) {
+                        FileDoc.fromUri(uri, false).size
+                    } else {
+                        uri.path?.let { FileDoc.fromFile(it).size } ?: 0L
+                    }
+                } ?: 0L
             if (size > 0) {
                 kinds.add(io.legado.app.utils.ConvertUtils.formatFileSize(size))
             }

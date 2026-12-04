@@ -14,6 +14,10 @@ data class PrivateConfigUiState(
     val firebaseEnable: Boolean = true,
     val showPasswordDialog: Boolean = false,
     val isBatteryIgnored: Boolean = false,
+    /** 保险箱里当前有多少本本地书 */
+    val vaultBookCount: Int = 0,
+    /** 正在跑对账，按钮置灰防重入 */
+    val vaultChecking: Boolean = false,
 ) {
     /** 设备具备加密绑定的生物识别能力时才允许开启快捷解锁 */
     val biometricSupported: Boolean
@@ -22,6 +26,14 @@ data class PrivateConfigUiState(
 
 sealed interface PrivateConfigIntent {
     data object RefreshBatteryStatus : PrivateConfigIntent
+
+    /**
+     * 保险箱状态检查。
+     *
+     * 只修复"库里说文件在柜里、实际读不到"的记录，不主动搬文件——用户可能正插着 SD 卡，
+     * 或文件在另一台设备上，擅自搬运会制造真正的丢失。
+     */
+    data object ReconcileVault : PrivateConfigIntent
     data object ShowPasswordDialog : PrivateConfigIntent
     data object DismissPasswordDialog : PrivateConfigIntent
 

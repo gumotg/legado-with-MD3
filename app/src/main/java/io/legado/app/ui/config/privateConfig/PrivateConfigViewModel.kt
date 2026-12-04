@@ -6,6 +6,7 @@ import io.legado.app.R
 import io.legado.app.domain.gateway.LocalPasswordGateway
 import io.legado.app.domain.gateway.OtherSettingsGateway
 import io.legado.app.domain.gateway.PrivateAccessGateway
+import io.legado.app.domain.gateway.PrivateVaultGateway
 import io.legado.app.domain.model.PrivateBiometricStatus
 import io.legado.app.domain.model.settings.OtherSettings
 import io.legado.app.domain.model.settings.PrivateAccessSettings
@@ -21,6 +22,7 @@ class PrivateConfigViewModel(
     private val privateAccessGateway: PrivateAccessGateway,
     private val localPasswordGateway: LocalPasswordGateway,
     private val otherSettingsGateway: OtherSettingsGateway,
+    private val privateVaultGateway: PrivateVaultGateway,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PrivateConfigUiState())
@@ -51,6 +53,11 @@ class PrivateConfigViewModel(
                 _uiState.update { it.copy(firebaseEnable = settings.firebaseEnable) }
             }
         }
+        viewModelScope.launch {
+            privateVaultGateway.flowVaultBookUrls().collect { urls ->
+                _uiState.update { it.copy(vaultBookCount = urls.size) }
+            }
+        }
         privateAccessGateway.refreshBiometricStatus()
         _uiState.update {
             it.copy(isBatteryIgnored = io.legado.app.utils.BatteryOptimizationUtils.isIgnoringBatteryOptimizations())
@@ -59,6 +66,8 @@ class PrivateConfigViewModel(
 
     fun onIntent(intent: PrivateConfigIntent) {
         when (intent) {
+            PrivateConfigIntent.ReconcileVault -> reconcileVault()
+
             PrivateConfigIntent.RefreshBatteryStatus -> _uiState.update {
                 it.copy(isBatteryIgnored = io.legado.app.utils.BatteryOptimizationUtils.isIgnoringBatteryOptimizations())
             }
@@ -162,6 +171,28 @@ class PrivateConfigViewModel(
             } else {
                 showMessageRes(R.string.private_biometric_unavailable)
             }
+        }
+    }
+
+    /**
+     * 保险箱对账：修复"库里说文件在柜里、实际读不到"的记录。
+     *
+     * 只改数据库状态不搬文件，因此对用户是安全的纯修复动作；失败也只提示，不抛给 UI。
+     */
+    private fun reconcileVault() {
+        if (_uiState.value.vaultChecking) return
+        _uiState.update { it.copy(vaultChecking = true) }
+        viewModelScope.launch {
+            val result = runCatching { privateVaultGateway.reconcile() }.getOrNull()
+            _uiState.update { it.copy(vaultChecking = false) }
+            val message = when {
+                result == null -> appCtx.getString(R.string.vault_move_failed, 0)
+                result.repaired > 0 ->
+                    appCtx.getString(R.string.vault_reconcile_done, result.repaired)
+
+                else -> appCtx.getString(R.string.vault_reconcile_nothing)
+            }
+            _effects.tryEmit(PrivateConfigEffect.ShowMessage(message))
         }
     }
 

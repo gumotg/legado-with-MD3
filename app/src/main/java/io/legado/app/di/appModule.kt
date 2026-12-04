@@ -81,6 +81,7 @@ import io.legado.app.data.repository.OtherConfigSystemRepository
 import io.legado.app.data.repository.OtherSettingsRepository
 import io.legado.app.data.repository.PrivateAccessRepository
 import io.legado.app.data.repository.PrivateContentRepository
+import io.legado.app.data.repository.PrivateVaultRepository
 import io.legado.app.data.repository.ReadAloudSettingsRepository
 import io.legado.app.data.repository.ReadAloudVoiceRepository
 import io.legado.app.data.repository.ReadBookStyleConfigRepository
@@ -171,6 +172,7 @@ import io.legado.app.domain.gateway.OtherSettingsGateway
 import io.legado.app.domain.gateway.PlaybackCapsuleGateway
 import io.legado.app.domain.gateway.PrivateAccessGateway
 import io.legado.app.domain.gateway.PrivateContentGateway
+import io.legado.app.domain.gateway.PrivateVaultGateway
 import io.legado.app.domain.gateway.ReadAloudSettingsGateway
 import io.legado.app.domain.gateway.ReadAloudVoiceGateway
 import io.legado.app.domain.gateway.ReadSettingsGateway
@@ -384,7 +386,7 @@ val appModule = module {
     singleOf(::BookmarkRepository)
     singleOf(::BookCacheManageRepository)
     singleOf(::TagGroupRuleApplier)
-    single<BookGroupMutationGateway> { BookGroupMutationRepository(get(), get()) }
+    single<BookGroupMutationGateway> { BookGroupMutationRepository(get(), get(), get()) }
     single<BookshelfAutoGroupGateway> { BookshelfAutoGroupRepository(get()) }
     single<BookshelfAutoGroupPromptGateway> { BookshelfAutoGroupPromptRepository(get()) }
     singleOf(::BookSourceRepository)
@@ -421,7 +423,8 @@ val appModule = module {
     single<LocalPasswordGateway> { LocalPasswordRepository() }
     // 私密内容：解锁凭据与书籍标记分开绑定，接口归属保持显式
     single<PrivateAccessGateway> { PrivateAccessRepository(get(), get()) }
-    single<PrivateContentGateway> { PrivateContentRepository(get()) }
+    single<PrivateContentGateway> { PrivateContentRepository(get(), get()) }
+    single<PrivateVaultGateway> { PrivateVaultRepository(get()) }
     single<OtherConfigSystemGateway> { OtherConfigSystemRepository(get()) }
     single<DownloadCacheSettingsGateway> { DownloadCacheSettingsRepository() }
     single<CoverSettingsGateway> { CoverSettingsRepository() }
@@ -551,7 +554,7 @@ val appModule = module {
     single<WebDavBackupGateway> { WebDavBackupRepository() }
     single<ReadingProgressGateway> { WebDavReadingProgressRepository() }
     single<HomepageModulesGateway> { HomepageModulesRepository(get(), get()) }
-    single<BookDomainRepository> { BookDomainRepositoryImpl(get(), get(), get()) }
+    single<BookDomainRepository> { BookDomainRepositoryImpl(get(), get(), get(), get()) }
     single<BookContentProcessGateway> { BookContentProcessRepository(get()) }
     single<BookMarkingGateway> { BookMarkingRepository(get()) }
     single<BookKnowledgeGateway> { BookKnowledgeRepository(get()) }

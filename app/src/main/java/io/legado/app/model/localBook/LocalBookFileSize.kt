@@ -4,6 +4,7 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import androidx.core.net.toUri
+import io.legado.app.help.storage.PrivateBookVault
 import kotlinx.coroutines.CancellationException
 import splitties.init.appCtx
 import java.io.File
@@ -11,7 +12,9 @@ import java.io.FileNotFoundException
 import java.nio.file.Files
 import java.nio.file.attribute.BasicFileAttributes
 
-internal suspend fun localBookFileSize(bookUrl: String, mayBeMangaDirectory: Boolean): Long? = try {
+internal suspend fun localBookFileSize(rawBookUrl: String, mayBeMangaDirectory: Boolean): Long? = try {
+    // 私密书籍的文件可能已被搬进保险箱，按 bookUrl 原路径量出来的会是 0
+    val bookUrl = PrivateBookVault.effectiveBookUrl(rawBookUrl)
     if (bookUrl.startsWith("content://")) {
         contentByteSize(bookUrl.toUri(), mayBeMangaDirectory)
     } else {

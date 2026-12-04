@@ -4083,4 +4083,15 @@
     <string name="dimensional_bookshelf_counter" translatable="false">%1$02d / %2$02d</string>
     <string name="dimensional_bookshelf_previous_book">Previous book</string>
     <string name="dimensional_bookshelf_next_book">Next book</string>
+    <string name="vault_settings_title">File vault</string>
+    <string name="vault_file_hiding_title">Hide book files</string>
+    <string name="vault_file_hiding_summary">Move local book files out of your library folder into the app's private storage and rename them. File managers, gallery scanners and other apps can no longer find or delete them by name.</string>
+    <string name="vault_file_hiding_enabled_summary">Local books in private groups are moved into the app's private storage. Removing a book from a private group — or deleting the group — moves its file back to the original folder.</string>
+    <string name="vault_local_only_note">Online books are not affected: their cached text already lives in app-private storage.</string>
+    <string name="vault_reconcile_title">Check vault state</string>
+    <string name="vault_reconcile_summary">Repair entries whose file is no longer present, so they fall back to the original path.</string>
+    <string name="vault_reconcile_done">Vault check finished: %1$d entries repaired</string>
+    <string name="vault_reconcile_nothing">Vault check finished: nothing to repair</string>
+    <string name="vault_move_failed">%1$d book files could not be moved</string>
+    <string name="vault_book_count">%1$d books inside</string>
 </resources>

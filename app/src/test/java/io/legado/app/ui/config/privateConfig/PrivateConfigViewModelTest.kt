@@ -5,15 +5,19 @@ import android.os.Looper
 import io.legado.app.domain.gateway.LocalPasswordGateway
 import io.legado.app.domain.gateway.OtherSettingsGateway
 import io.legado.app.domain.gateway.PrivateAccessGateway
+import io.legado.app.domain.gateway.PrivateVaultGateway
 import io.legado.app.domain.model.PrivateAccessState
 import io.legado.app.domain.model.PrivateBiometricStatus
 import io.legado.app.domain.model.PrivateUnlockScope
 import io.legado.app.domain.model.PrivateUnlockTarget
+import io.legado.app.domain.model.PrivateVaultStatus
+import io.legado.app.domain.model.VaultReconcileResult
 import io.legado.app.domain.model.settings.OtherSettings
 import io.legado.app.domain.model.settings.PrivateAccessSettings
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -165,6 +169,7 @@ class PrivateConfigViewModelTest {
         privateAccessGateway = privateAccessGateway,
         localPasswordGateway = localPasswordGateway,
         otherSettingsGateway = otherSettingsGateway,
+        privateVaultGateway = FakePrivateVaultGateway(),
     )
 
     private class FakePrivateAccessGateway(
@@ -250,5 +255,21 @@ class PrivateConfigViewModelTest {
         override suspend fun update(transform: (OtherSettings) -> OtherSettings) {
             settingsFlow.value = transform(settingsFlow.value)
         }
+    }
+
+    /** 保险箱在设置页只暴露"数量 + 对账"，测试里给个不做事的最小实现即可。 */
+    private class FakePrivateVaultGateway : PrivateVaultGateway {
+        override fun flowVaultBookUrls(): Flow<Set<String>> = flowOf(emptySet())
+
+        override suspend fun statusOf(bookUrl: String): PrivateVaultStatus =
+            PrivateVaultStatus(inVault = false, filePresent = null)
+
+        override suspend fun syncBooks(bookUrls: Set<String>): VaultReconcileResult =
+            VaultReconcileResult()
+
+        override suspend fun releaseGroup(groupId: Long): VaultReconcileResult =
+            VaultReconcileResult()
+
+        override suspend fun reconcile(): VaultReconcileResult = VaultReconcileResult()
     }
 }

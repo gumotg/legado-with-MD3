@@ -8,6 +8,7 @@ import io.legado.app.data.entities.BookSeries
 import io.legado.app.domain.model.BookGroupAssignment
 import io.legado.app.domain.model.CacheableBook
 import io.legado.app.domain.model.DeletableBook
+import io.legado.app.domain.gateway.PrivateVaultGateway
 import io.legado.app.domain.repository.BookDomainRepository
 import io.legado.app.help.book.isLocal
 import kotlinx.coroutines.flow.Flow
@@ -17,6 +18,8 @@ class BookDomainRepositoryImpl(
     private val bookDao: BookDao,
     private val bookChapterDao: BookChapterDao,
     private val bookSeriesDao: BookSeriesDao,
+    /** 分组变化后同步私密保险箱里的文件位置；见 [updateBookGroups] */
+    private val privateVault: PrivateVaultGateway? = null,
 ) : BookDomainRepository {
 
     override fun flowSeriesCovers(): Flow<Map<String, String>> {
@@ -69,6 +72,9 @@ class BookDomainRepositoryImpl(
         if (books.isNotEmpty()) {
             bookDao.update(*books.toTypedArray())
         }
+        // 分组变化会改变"文件该不该在保险箱里"，搬移放在写库之后：
+        // 判定方向读的就是 books.group，不先落库会把方向判反。
+        privateVault?.syncBooks(books.map { it.bookUrl }.toSet())
     }
 
     override suspend fun removeGroupFromBooks(groupId: Long) {

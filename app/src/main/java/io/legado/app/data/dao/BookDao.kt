@@ -1397,4 +1397,18 @@ interface BookDao {
 
     @Query("UPDATE books SET isPrivate = :isPrivate WHERE bookUrl IN (:bookUrls)")
     suspend fun setBooksPrivate(bookUrls: Set<String>, isPrivate: Boolean)
+
+    // ---------- 私密保险箱（实体文件搬迁） ----------
+
+    @Query("SELECT bookUrl FROM books WHERE vaultFileUrl IS NOT NULL AND vaultFileUrl <> ''")
+    fun flowVaultBookUrls(): Flow<List<String>>
+
+    @Query("SELECT * FROM books WHERE type & ${BookType.local} > 0")
+    suspend fun allLocalBooks(): List<Book>
+
+    @Query("SELECT bookUrl FROM books WHERE (`group` & :groupId) > 0")
+    suspend fun bookUrlsInGroup(groupId: Long): List<String>
+
+    @Query("UPDATE books SET vaultFileUrl = :vaultFileUrl WHERE bookUrl = :bookUrl")
+    suspend fun setVaultFileUrl(bookUrl: String, vaultFileUrl: String?)
 }

@@ -94,6 +94,15 @@ data class Book(
     // 真正的敏感信息（本地密码及其派生凭据）另有排除规则，见 BackupConfig。
     @ColumnInfo(defaultValue = "0")
     var isPrivate: Boolean = false,
+    // 私密保险箱里的实体文件路径（null = 文件在 bookUrl 指向的原位置）
+    //
+    // 只对本地书有意义。bookUrl 始终记录"这本书原本在哪"，文件被搬进
+    // io.legado.app.help.storage.PrivateBookVault 后由本列指向新位置，读取时优先走它。
+    // 这样搬移不需要改主键，也就不必重写十余张以 bookUrl 为键的表。
+    //
+    // 备份：与 isPrivate 同理，会随 bookshelf.json 进备份。恢复后若保险箱文件不在，
+    // 读取会回落到 bookUrl 并按文件名重定位，最坏情况是书显示"文件不存在"，不会丢数据。
+    var vaultFileUrl: String? = null,
     // 最新章节标题
     var latestChapterTitle: String? = null,
     // 最新章节标题更新时间

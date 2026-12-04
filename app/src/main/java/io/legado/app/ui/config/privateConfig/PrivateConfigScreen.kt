@@ -196,6 +196,39 @@ fun PrivateConfigScreen(
             }
 
             item {
+                SplicedColumnGroup(title = stringResource(R.string.vault_settings_title)) {
+                    // 只读说明：文件隐藏没有独立开关，它跟随"是否为私密"自动生效，
+                    // 单独给个开关会让用户以为可以"只藏不私密"，与验证门冲突。
+                    SearchableSetting("private.vault_file_hiding") {
+                        ClickableSettingItem(
+                            title = stringResource(R.string.vault_file_hiding_title),
+                            description = stringResource(R.string.vault_file_hiding_summary),
+                            option = stringResource(
+                                R.string.vault_book_count, state.vaultBookCount
+                            ),
+                            onClick = {},
+                        )
+                    }
+                    SearchableSetting("private.vault_file_hiding_state") {
+                        ClickableSettingItem(
+                            title = stringResource(R.string.vault_file_hiding_enabled_summary),
+                            description = stringResource(R.string.vault_local_only_note),
+                            onClick = {},
+                        )
+                    }
+                    SearchableSetting("private.vault_reconcile") {
+                        ClickableSettingItem(
+                            title = stringResource(R.string.vault_reconcile_title),
+                            description = stringResource(R.string.vault_reconcile_summary),
+                            onClick = {
+                                if (!state.vaultChecking) onIntent(PrivateConfigIntent.ReconcileVault)
+                            }
+                        )
+                    }
+                }
+            }
+
+            item {
                 SplicedColumnGroup(title = stringResource(R.string.private_permission_title)) {
                     SearchableSetting("private.notification_permission") {
                         ClickableSettingItem(

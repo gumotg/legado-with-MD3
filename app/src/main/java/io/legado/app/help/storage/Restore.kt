@@ -135,6 +135,9 @@ object Restore : KoinComponent {
         fileToListT<Book>(path, "bookshelf.json")?.let {
             it.forEach { book ->
                 book.upType()
+                // 备份只带路径不带文件：换设备恢复后路径指向不存在的文件，
+                // 清掉它让书回到"按原路径 + 文件名重定位"的常规兜底，而不是卡在保险箱里。
+                PrivateBookVault.sanitizeAfterRestore(book)
             }
             val restorePlan = planBookRestore(
                 restoredBooks = it,

@@ -4077,4 +4077,15 @@
     <string name="dimensional_bookshelf_book_position">第 %1$d 本，共 %2$d 本</string>
     <string name="dimensional_bookshelf_previous_book">上一本</string>
     <string name="dimensional_bookshelf_next_book">下一本</string>
+    <string name="vault_settings_title">文件保险箱</string>
+    <string name="vault_file_hiding_title">隐藏书籍文件</string>
+    <string name="vault_file_hiding_summary">把本地书籍的实体文件移出书库目录，搬进应用私有空间并改名。文件管理器、相册扫描和其他应用都无法再按原名找到或删除它们。</string>
+    <string name="vault_file_hiding_enabled_summary">私密分组里的本地书会被搬进应用私有空间。把书移出私密分组、或删除该分组时，文件会自动搬回原来的文件夹。</string>
+    <string name="vault_local_only_note">在线书籍不受影响：它们的正文缓存本来就在应用私有空间里。</string>
+    <string name="vault_reconcile_title">检查保险箱状态</string>
+    <string name="vault_reconcile_summary">修复那些文件已不存在却仍被记录为在保险箱中的条目，让它们回落到原路径。</string>
+    <string name="vault_reconcile_done">检查完成：修复了 %1$d 条记录</string>
+    <string name="vault_reconcile_nothing">检查完成：没有需要修复的记录</string>
+    <string name="vault_move_failed">%1$d 本书的文件未能搬移</string>
+    <string name="vault_book_count">%1$d 本在保险箱中</string>
 </resources>

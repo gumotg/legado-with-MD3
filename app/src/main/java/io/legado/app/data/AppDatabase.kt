@@ -138,7 +138,7 @@ val appDb by lazy {
 }
 
 @Database(
-    version = 137,
+    version = 138,
     exportSchema = true,
     entities = [Book::class, BookSeries::class, BookGroup::class, BookSource::class, BookChapter::class,
         ReplaceRule::class, SearchBook::class, SearchKeyword::class, Cookie::class,
@@ -294,6 +294,9 @@ val appDb by lazy {
         // 新增 book_series 表：折叠收纳系列的独立封面（系列归属仍在 books.seriesId）。
         // 纯建表，AutoMigration 可以处理。
         AutoMigration(from = 136, to = 137),
+        // books 新增 vaultFileUrl 列：私密保险箱里的实体文件路径，可空（null = 文件在原位置）。
+        // 纯加列，AutoMigration 可以处理；老数据读回来是 NULL，与"没入过柜"等价。
+        AutoMigration(from = 137, to = 138),
     ]
 )
 abstract class AppDatabase : RoomDatabase() {

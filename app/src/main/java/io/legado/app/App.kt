@@ -23,6 +23,7 @@ import io.legado.app.constant.AppConst.channelIdBookSourceCheck
 import io.legado.app.constant.AppConst.channelIdDownload
 import io.legado.app.constant.AppConst.channelIdReadAloud
 import io.legado.app.constant.AppConst.channelIdWeb
+import io.legado.app.constant.AppLog
 import io.legado.app.constant.PreferKey
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
@@ -41,6 +42,7 @@ import io.legado.app.domain.gateway.AppLocaleGateway
 import io.legado.app.domain.gateway.AppShellSettingsGateway
 import io.legado.app.domain.gateway.BackupSettingsGateway
 import io.legado.app.domain.gateway.OtherSettingsGateway
+import io.legado.app.domain.gateway.PrivateVaultGateway
 import io.legado.app.domain.gateway.ReadSettingsGateway
 import io.legado.app.domain.gateway.ReadStyleGateway
 import io.legado.app.domain.gateway.ThemeSettingsGateway
@@ -233,6 +235,10 @@ class App : Application(), SingletonImageLoader.Factory {
                 appDb.searchBookDao.clearExpired(clearTime)
             }
             RuleBigDataHelp.clearInvalid()
+            // 保险箱对账：修复"库里说文件在柜里但文件读不到"这类上次异常退出留下的不一致。
+            // 只改数据库状态不搬文件——用户可能正插着 SD 卡或文件在另一台设备上。
+            runCatching { get<PrivateVaultGateway>().reconcile() }
+                .onFailure { AppLog.put("私密保险箱对账失败", it) }
             BookHelp.clearInvalidCache()
             Backup.clearCache()
             get<ReadStyleGateway>().clearUnusedBackgrounds()
