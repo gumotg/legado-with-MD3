@@ -6,7 +6,7 @@ import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.help.book.isLocal
 import io.legado.app.help.book.isMarkdown
-import io.legado.app.model.localBook.LocalBookMetricInvalidation
+import io.legado.app.domain.model.LocalBookMetricInvalidation
 import io.legado.app.utils.MD5Utils
 import io.legado.app.utils.externalFiles
 import io.legado.app.utils.getFile
@@ -175,8 +175,14 @@ object PrivateBookVault {
         val original = book.bookUrl.parseToUri()
         return try {
             if (vaultFileReadable(source)) {
-                val target = resolveFreeTarget(original)
-                moveFile(source, target)
+                // content:// 拿不到 File（SAF 的文档不在文件系统路径上），改走 URI 版搬移：
+                // 直接写回原 URI，由文档提供方决定是否覆盖同名文档。
+                val targetFile = resolveMoveOutTarget(original)
+                if (targetFile != null) {
+                    moveFile(source, targetFile)
+                } else {
+                    copyBackToUri(source, original)
+                }
             }
             book.vaultFileUrl = null
             LocalBookMetricInvalidation.notifyChanged(book.bookUrl)
@@ -188,29 +194,46 @@ object PrivateBookVault {
     }
 
     /**
-     * 目标位置被占用时找一个不冲突的路径。
+     * 搬回的目标路径。
      *
-     * 搬出后如果改了路径，`bookUrl` 与实际文件对不上，就得同步改主键——但那种情况只在用户手动
-     * 往书库塞了同名文件时出现，属于可接受的降级：文件放回书库（用户看得见、文件管理器找得到），
-     * 库里记录仍然指向旧路径，下次打开会走 `getLocalUri` 的按文件名重定位自动接回去。
+     * 文件系统路径直接算：目标不存在就用原路径，被占了（用户后来又在书库放了同名文件）就追加
+     * ` (2)`——绝不覆盖，那份是用户的书且没有备份。`content://` 看不到目录、无法枚举，
+     * 原样写回，同不同名由文档提供方自己判断。
+     *
+     * 换到新路径时 `bookUrl` 与实际文件对不上，属于可接受的降级：文件回到书库（看得见、
+     * 文件管理器找得到），下次打开会走 `getLocalUri` 的按文件名重定位自动接回去。
      */
-    private fun resolveFreeTarget(original: Uri): Uri {
-        if (!original.isContentScheme()) {
-            val file = original.path?.let(::File) ?: return original
-            if (!file.exists()) return original
-            val parent = file.parentFile ?: return original
-            val base = file.nameWithoutExtension
-            val ext = file.extension.takeIf { it.isNotBlank() }
-            var index = 2
-            while (index < 100) {
-                val candidate = File(parent, "$base ($index)" + if (ext != null) ".$ext" else "")
-                if (!candidate.exists()) return Uri.fromFile(candidate)
-                index++
-            }
-            return original
+    private fun resolveMoveOutTarget(original: Uri): File? {
+        if (original.isContentScheme()) return null
+        val file = original.path?.let(::File) ?: return null
+        if (!file.exists()) return file
+        val parent = file.parentFile ?: return file
+        val base = file.nameWithoutExtension
+        val ext = file.extension.takeIf { it.isNotBlank() }
+        var index = 2
+        while (index < 100) {
+            val candidate = File(parent, "$base ($index)" + if (ext != null) ".$ext" else "")
+            if (!candidate.exists()) return candidate
+            index++
         }
-        // content:// 无法枚举同名，原样写回，由文档提供方自己决定是否覆盖
-        return original
+        return file
+    }
+
+    /**
+     * 把保险箱里的文件写回一个 SAF 文档 URI（`content://`）。
+     *
+     * SAF 的文档没有可写的文件系统路径，只能通过 OutputStream 覆盖原文档；写不进去就抛，
+     * 让调用方保留保险箱状态，别把 `vaultFileUrl` 清空造成"两处都没有"。
+     */
+    private fun copyBackToUri(source: Uri, target: Uri) {
+        val output = appCtx.contentResolver.openOutputStream(target, "wt")
+            ?: throw IOException("无法打开目标文档: $target")
+        appCtx.contentResolver.openInputStream(source)?.use { input ->
+            output.use { out -> input.copyTo(out) }
+        } ?: run {
+            output.close()
+            throw IOException("无法打开源文件: $source")
+        }
     }
 
     /**
